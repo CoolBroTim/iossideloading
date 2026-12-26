@@ -10,7 +10,7 @@ final class LocalWebUploader: ObservableObject {
     @Published var serverURLText: String = "Stopped"
 
     private var listener: NWListener?
-    private static let netQueue = DispatchQueue(label: "com.cyberdeckos.webide")
+    nonisolated private static let netQueue = DispatchQueue(label: "com.cyberdeckos.webide")
     private weak var storage: AppletStorage?
 
     func attachStorage(_ storage: AppletStorage) {

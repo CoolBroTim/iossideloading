@@ -1,6 +1,40 @@
 import Foundation
 import SwiftUI
 
+private final class ThreadSafeKVBox: @unchecked Sendable {
+    private var store: [String: [String: String]] = [:]
+    private let lock = NSLock()
+    private let url: URL
+
+    init(url: URL) {
+        self.url = url
+        if let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode([String: [String: String]].self, from: data) {
+            self.store = decoded
+        }
+    }
+
+    func get(appletID: String, key: String) -> String? {
+        lock.lock()
+        let val = store[appletID]?[key]
+        lock.unlock()
+        return val
+    }
+
+    func set(appletID: String, key: String, value: String) {
+        lock.lock()
+        var dict = store[appletID] ?? [:]
+        dict[key] = value
+        store[appletID] = dict
+        let snapshot = store
+        lock.unlock()
+
+        if let data = try? JSONEncoder().encode(snapshot) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+}
+
 @MainActor
 final class AppletStorage: ObservableObject {
     @Published var applets: [CyberApplet] = []
@@ -18,15 +52,13 @@ final class AppletStorage: ObservableObject {
     }
 
     private let appletsURL: URL
-    private let kvURL: URL
-    private var kvStore: [String: [String: String]] = [:]
-    private let kvLock = NSLock()
+    nonisolated private let kvBox: ThreadSafeKVBox
 
     init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         self.appletsURL = docs.appendingPathComponent("cyberdeck_applets.json")
-        self.kvURL = docs.appendingPathComponent("cyberdeck_kv.json")
+        self.kvBox = ThreadSafeKVBox(url: docs.appendingPathComponent("cyberdeck_kv.json"))
 
         let savedTheme = UserDefaults.standard.string(forKey: "cyberdeck.theme").flatMap(CyberTheme.init(rawValue:)) ?? .amberCRT
         self.theme = savedTheme
@@ -38,13 +70,6 @@ final class AppletStorage: ObservableObject {
     }
 
     private func loadAll() {
-        if let data = try? Data(contentsOf: kvURL),
-           let decoded = try? JSONDecoder().decode([String: [String: String]].self, from: data) {
-            kvLock.lock()
-            kvStore = decoded
-            kvLock.unlock()
-        }
-
         if let data = try? Data(contentsOf: appletsURL),
            let decoded = try? JSONDecoder().decode([CyberApplet].self, from: data),
            !decoded.isEmpty {
@@ -182,22 +207,10 @@ final class AppletStorage: ObservableObject {
     // MARK: - Thread-safe per-applet persistent key-value storage
 
     nonisolated func getValue(appletID: String, key: String) -> String? {
-        kvLock.lock()
-        let val = kvStore[appletID]?[key]
-        kvLock.unlock()
-        return val
+        kvBox.get(appletID: appletID, key: key)
     }
 
     nonisolated func setValue(appletID: String, key: String, value: String) {
-        kvLock.lock()
-        var dict = kvStore[appletID] ?? [:]
-        dict[key] = value
-        kvStore[appletID] = dict
-        let snapshot = kvStore
-        kvLock.unlock()
-
-        if let data = try? JSONEncoder().encode(snapshot) {
-            try? data.write(to: kvURL, options: .atomic)
-        }
+        kvBox.set(appletID: appletID, key: key, value: value)
     }
 }
