@@ -1,0 +1,55 @@
+name: CyberdeckOS
+options:
+  bundleIdPrefix: com.cyberdeckos
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: NO
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  CyberdeckOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Sources
+      - path: Vendor/Lua
+      - path: Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_NAME: CyberdeckOS
+        PRODUCT_BUNDLE_IDENTIFIER: com.cyberdeckos.app
+        INFOPLIST_FILE: Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridging/CyberdeckOS-Bridging-Header.h
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/Vendor/Lua"
+          - "$(SRCROOT)/Sources/Bridging"
+        OTHER_CFLAGS:
+          - "$(inherited)"
+          - "-DLUA_USE_IOS"
+          - "-O2"
+          - "-Wno-shorten-64-to-32"
+          - "-Wno-deprecated-declarations"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_IDENTITY: ""
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    schemes:
+      CyberdeckOS:
+        build:
+          targets:
+            CyberdeckOS: all

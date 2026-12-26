@@ -1,0 +1,121 @@
+name: Build Unsigned IPAs for LiveContainer
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which IPA(s) to build"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - TimeMachine99
+          - CyberdeckOS
+
+jobs:
+  build-timemachine99:
+    name: Build TimeMachine99.ipa
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'TimeMachine99' }}
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate TimeMachine99 Xcode project
+        working-directory: TimeMachine99
+        run: xcodegen generate
+
+      - name: Build TimeMachine99 (Unsigned ARM64)
+        working-directory: TimeMachine99
+        run: |
+          xcodebuild build \
+            -project TimeMachine99.xcodeproj \
+            -scheme TimeMachine99 \
+            -sdk iphoneos \
+            -configuration Release \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            PROVISIONING_PROFILE="" \
+            -derivedDataPath DerivedData
+
+      - name: Package TimeMachine99-Unsigned.ipa
+        working-directory: TimeMachine99
+        run: |
+          rm -rf Payload TimeMachine99-Unsigned.ipa
+          mkdir -p Payload
+          APP_PATH=$(find DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Built .app bundle not found!"
+            exit 1
+          fi
+          cp -R "$APP_PATH" Payload/
+          zip -qry TimeMachine99-Unsigned.ipa Payload
+          ls -lh TimeMachine99-Unsigned.ipa
+
+      - name: Upload TimeMachine99 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeMachine99-Unsigned-IPA
+          path: TimeMachine99/TimeMachine99-Unsigned.ipa
+
+  build-cyberdeckos:
+    name: Build CyberdeckOS.ipa
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == 'CyberdeckOS' }}
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate CyberdeckOS Xcode project
+        working-directory: CyberdeckOS
+        run: xcodegen generate
+
+      - name: Build CyberdeckOS (Unsigned ARM64)
+        working-directory: CyberdeckOS
+        run: |
+          xcodebuild build \
+            -project CyberdeckOS.xcodeproj \
+            -scheme CyberdeckOS \
+            -sdk iphoneos \
+            -configuration Release \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            PROVISIONING_PROFILE="" \
+            -derivedDataPath DerivedData
+
+      - name: Package CyberdeckOS-Unsigned.ipa
+        working-directory: CyberdeckOS
+        run: |
+          rm -rf Payload CyberdeckOS-Unsigned.ipa
+          mkdir -p Payload
+          APP_PATH=$(find DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Built .app bundle not found!"
+            exit 1
+          fi
+          cp -R "$APP_PATH" Payload/
+          zip -qry CyberdeckOS-Unsigned.ipa Payload
+          ls -lh CyberdeckOS-Unsigned.ipa
+
+      - name: Upload CyberdeckOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberdeckOS-Unsigned-IPA
+          path: CyberdeckOS/CyberdeckOS-Unsigned.ipa
